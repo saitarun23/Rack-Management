@@ -1,0 +1,30 @@
+package backend.com.exception;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import java.util.Map;
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    @ExceptionHandler(RuntimeException.class)
+    public ResponseEntity<Map<String, String>> handleRuntimeException(RuntimeException ex) {
+        HttpStatus status = HttpStatus.BAD_REQUEST;
+
+        // Login/signup specific cases get more accurate status codes
+        if (ex.getMessage() != null) {
+            if (ex.getMessage().contains("Invalid username or password")) {
+                status = HttpStatus.UNAUTHORIZED;
+            } else if (ex.getMessage().contains("deactivated")) {
+                status = HttpStatus.FORBIDDEN;
+            } else if (ex.getMessage().contains("not found")) {
+                status = HttpStatus.NOT_FOUND;
+            }
+        }
+
+        return ResponseEntity.status(status).body(Map.of("error", ex.getMessage()));
+    }
+}
