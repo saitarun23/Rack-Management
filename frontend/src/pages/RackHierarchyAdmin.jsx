@@ -22,8 +22,7 @@ const LEVELS = {
   zones: { label: "Zones", endpoint: "zones", parent: { key: "warehouses", field: "warehouseId", label: "Warehouse", nameKey: "warehouseName" }, fields: [{ name: "zoneCode", label: "Zone code" }, { name: "zoneName", label: "Zone name" }] },
   racks: { label: "Racks", endpoint: "racks", parent: { key: "zones", field: "zoneId", label: "Zone", nameKey: "zoneName" }, fields: [{ name: "rackCode", label: "Rack code" }, { name: "rackName", label: "Rack name" }, { name: "description", label: "Description" }] },
   shelves: { label: "Shelves", endpoint: "shelves", parent: { key: "racks", field: "rackId", label: "Rack", nameKey: "rackName" }, fields: [{ name: "shelfCode", label: "Shelf code" }, { name: "shelfNumber", label: "Shelf number" }] },
-  bins: { label: "Bins", endpoint: "bins", parent: { key: "shelves", field: "shelfId", label: "Shelf", nameKey: "shelfCode" }, fields: [{ name: "binCode", label: "Bin code" }, { name: "capacity", label: "Capacity" }] },
-};
+  bins: { label: "Bins", endpoint: "bins", parent: { key: "shelves", field: "shelfId", entityKey: "shelf", label: "Shelf", nameKey: "shelfCode" }, fields: [{ name: "binCode", label: "Bin code" }, { name: "capacity", label: "Capacity" }] },};
 
 export default function RackHierarchyAdmin() {
   const [activeTab, setActiveTab] = useState("warehouses");
@@ -78,8 +77,7 @@ export default function RackHierarchyAdmin() {
   const handleEdit = (row) => {
     const initial = {};
     level.fields.forEach((f) => { initial[f.name] = row[f.name] || ""; });
-    if (level.parent) initial[level.parent.field] = row[level.parent.key.slice(0, -1)]?.id || "";
-    setForm(initial);
+    if (level.parent) initial[level.parent.field] = row[level.parent.entityKey || level.parent.key.slice(0, -1)]?.id || "";    setForm(initial);
     setEditingId(row.id);
     setShowForm(true);
   };
@@ -95,8 +93,7 @@ export default function RackHierarchyAdmin() {
   };
 
   const parentOptions = level.parent ? data[level.parent.key] : [];
-  const parentSingular = level.parent ? level.parent.key.slice(0, -1) : null; // "zones" -> "zone"
-
+  const parentSingular = level.parent ? (level.parent.entityKey || level.parent.key.slice(0, -1)) : null;
   return (
     <div style={styles.wrapper}>
       <h1 style={styles.heading}>Rack Hierarchy</h1>
@@ -164,8 +161,7 @@ export default function RackHierarchyAdmin() {
         <tbody>
           {rows.map((row) => (
             <tr key={row.id}>
-              {level.parent && <td style={styles.td}>{row[parentSingular]?.[level.parent.nameKey] || "—"}</td>}
-              {level.fields.map((f) => <td key={f.name} style={styles.td}>{row[f.name] ?? "—"}</td>)}
+                {level.parent && <td style={styles.td}>{row[parentSingular]?.[level.parent.nameKey] || "—"}</td>}              {level.fields.map((f) => <td key={f.name} style={styles.td}>{row[f.name] ?? "—"}</td>)}
               <td style={styles.td}>
                 <button style={styles.linkBtn} onClick={() => handleEdit(row)}>Edit</button>
                 <button style={{ ...styles.linkBtn, color: "#dc2626" }} onClick={() => handleDelete(row.id)}>Delete</button>
