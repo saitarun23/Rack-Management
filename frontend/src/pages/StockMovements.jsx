@@ -95,6 +95,10 @@ export default function StockMovements() {
   const [quantity, setQuantity] = useState("");
   const [reference, setReference] = useState("");
 
+  // NEW: current locations for whichever product is selected
+  const [productLocations, setProductLocations] = useState(null);
+  const [locationsLoading, setLocationsLoading] = useState(false);
+
   const loadInitial = async () => {
     try {
       setProducts(await apiFetch(`${BASE}/products`));
@@ -106,6 +110,19 @@ export default function StockMovements() {
   };
 
   useEffect(() => { loadInitial(); }, []);
+
+  // NEW: whenever productId changes, fetch its current stock locations automatically
+  useEffect(() => {
+    if (!productId) {
+      setProductLocations(null);
+      return;
+    }
+    setLocationsLoading(true);
+    apiFetch(`${BASE}/inventory-locations/product/${productId}`)
+      .then(setProductLocations)
+      .catch((err) => setError(err.message))
+      .finally(() => setLocationsLoading(false));
+  }, [productId]);
 
   const resetForm = () => {
     setProductId(""); setBinId(""); setFromBinId(""); setToBinId(""); setQuantity(""); setReference("");
@@ -138,7 +155,7 @@ export default function StockMovements() {
       } else {
         if (!binId) return setError("Select a bin");
         endpoint = "adjustment";
-        payload = { productId: Number(productId), binId: Number(binId), quantity: Number(quantity), reference }; // quantity is a signed delta here
+        payload = { productId: Number(productId), binId: Number(binId), quantity: Number(quantity), reference };
       }
 
       await apiFetch(`${BASE}/stock-movements/${endpoint}`, { method: "POST", body: JSON.stringify(payload) });
@@ -198,6 +215,28 @@ export default function StockMovements() {
         <button style={styles.saveBtn} type="submit">Submit {activeTab}</button>
       </form>
 
+      {/* NEW: auto-shown current location panel, appears right after picking a product */}
+      {productId && (
+        <div style={styles.locationPanel}>
+          {locationsLoading && <p style={{ fontSize: 13, color: "#6b7280" }}>Checking current stock...</p>}
+          {!locationsLoading && productLocations && (
+            <>
+              <div style={styles.locationHeader}>
+                Currently in stock: <strong>{productLocations.totalStock}</strong> total
+              </div>
+              {productLocations.locations.length === 0 && (
+                <p style={{ fontSize: 13, color: "#6b7280", margin: 0 }}>Not stocked anywhere yet — use Stock In to place it.</p>
+              )}
+              {productLocations.locations.map((loc) => (
+                <div key={loc.id} style={styles.locationRow}>
+                  {loc.rack.rackCode} → {loc.shelf.shelfCode} → {loc.bin.binCode}: <strong>{loc.quantity}</strong>
+                </div>
+              ))}
+            </>
+          )}
+        </div>
+      )}
+
       <h3 style={styles.historyTitle}>Recent movements</h3>
       <table style={styles.table}>
         <thead>
@@ -238,11 +277,14 @@ const styles = {
   tabActive: { padding: "8px 16px", background: "none", border: "none", borderBottom: "2px solid #2563eb", fontSize: 14, cursor: "pointer", color: "#2563eb", fontWeight: 600 },
   error: { background: "#fee2e2", color: "#b91c1c", padding: "8px 12px", borderRadius: 8, fontSize: 13, marginBottom: 16 },
   success: { background: "#dcfce7", color: "#15803d", padding: "8px 12px", borderRadius: 8, fontSize: 13, marginBottom: 16 },
-  form: { display: "flex", flexWrap: "wrap", gap: 14, alignItems: "flex-start", background: "#fff", padding: 20, borderRadius: 12, marginBottom: 28 },
+  form: { display: "flex", flexWrap: "wrap", gap: 14, alignItems: "flex-start", background: "#fff", padding: 20, borderRadius: 12, marginBottom: 16 },
   input: { padding: "8px 12px", borderRadius: 8, border: "1px solid #ddd", fontSize: 14, minWidth: 160 },
   binPicker: { display: "flex", flexDirection: "column", gap: 6 },
   binPickerLabel: { fontSize: 12, color: "#6b7280", fontWeight: 600 },
   saveBtn: { padding: "8px 16px", background: "#2563eb", color: "#fff", border: "none", borderRadius: 8, fontSize: 14, fontWeight: 600, cursor: "pointer", alignSelf: "flex-end" },
+  locationPanel: { background: "#eff6ff", border: "1px solid #bfdbfe", borderRadius: 10, padding: "12px 16px", marginBottom: 28 },
+  locationHeader: { fontSize: 14, marginBottom: 6 },
+  locationRow: { fontSize: 13, color: "#374151", padding: "2px 0" },
   historyTitle: { fontSize: 15, fontWeight: 600, marginBottom: 12 },
   table: { width: "100%", borderCollapse: "collapse", background: "#fff", borderRadius: 8, overflow: "hidden" },
   th: { textAlign: "left", padding: "10px 14px", background: "#f3f4f6", fontSize: 13, color: "#555" },

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 
 const BASE = "http://localhost:8181/api";
 
@@ -37,12 +37,14 @@ export default function InventorySearch() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  const debounceRef = useRef(null);
+
   useEffect(() => {
     (async () => {
       try {
         setCategories(await apiFetch(`${BASE}/categories`));
         setRacks(await apiFetch(`${BASE}/racks`));
-        setAllProducts(await apiFetch(`${BASE}/products`)); // used only to build brand/vehicle dropdown options
+        setAllProducts(await apiFetch(`${BASE}/products`));
       } catch (err) {
         setError(err.message);
       }
@@ -72,7 +74,17 @@ export default function InventorySearch() {
     }
   };
 
+  // Initial load: show everything before the user types anything
   useEffect(() => { runSearch(); }, []); // eslint-disable-line
+
+  // NEW: live search as you type, debounced so it doesn't fire on every keystroke
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      runSearch();
+    }, 400);
+    return () => clearTimeout(debounceRef.current);
+  }, [query]); // eslint-disable-line
 
   const statusPill = (status) => {
     if (status === "IN_STOCK") return { background: "#dcfce7", color: "#15803d" };
@@ -92,7 +104,6 @@ export default function InventorySearch() {
           placeholder="Search part number / name / brand / vehicle / rack / bin"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && runSearch()}
         />
         <button style={styles.searchBtn} onClick={runSearch}>Search</button>
       </div>
